@@ -1,0 +1,198 @@
+{
+  "dataset": "khmer-math-textbooks-rag",
+  "version": "1.0.0",
+  "created_utc": "2026-12-08T12:05:25+00:00",
+  "language": "km",
+  "script": "Khmer",
+  "source": "Book/*.pdf (Khmer-language secondary school mathematics textbooks, grades 7-12)",
+  "extraction": {
+    "engine": "tesseract 5 (tessdata_best khm, LSTM)",
+    "dpi": 300,
+    "renderer": "PyMuPDF",
+    "note": "PDFs carry broken Khmer font ToUnicode maps, so the text layer is unusable; pages are rasterised and OCR'd instead."
+  },
+  "chunking": {
+    "strategy": "structure-aware, block-preserving",
+    "min_chars": 700,
+    "target_chars": 1100,
+    "max_chars": 1600,
+    "overlap_chars": 180
+  },
+  "schema": {
+    "id": "stable chunk id: <book_id>-<page_start>-<index>",
+    "book_id": "km-math-<grade>[-basic|-advanced]",
+    "grade": "int 7..12",
+    "edition": "standard | basic | advanced",
+    "language": "km",
+    "page_start/page_end": "1-based page numbers in the source PDF",
+    "chapter/lesson/section": "detected Khmer labels, may be null",
+    "chunk_type": "content|front_matter|heading|example|exercise|answer|solution|definition|theorem|summary|objectives|contents|question|note|topic",
+    "char_count": "chars in text",
+    "token_estimate": "rough token count (Khmer ~1 token/char)",
+    "ocr_conf": "mean tesseract confidence of the source blocks (0-100)",
+    "quality": "high (>=60) | medium (50-60) | low (<50), from ocr_conf",
+    "text": "cleaned Khmer text",
+    "prev_id/next_id": "neighbour chunks for context expansion",
+    "checksum": "sha1[:16] of text"
+  },
+  "totals": {
+    "chunks": 1337,
+    "books": 7
+  },
+  "books": [
+    {
+      "book_id": "km-math-7",
+      "grade": 7,
+      "edition": "standard",
+      "source_pdf": "math-book-7.pdf",
+      "pages_ocr": 224,
+      "blocks": 2043,
+      "chunks": 201,
+      "chars": 248417,
+      "tokens_estimate": 179085,
+      "mean_ocr_conf": 64.5,
+      "avg_chunk_chars": 1236,
+      "types": {
+        "front_matter": 2,
+        "content": 160,
+        "example": 12,
+        "question": 4,
+        "answer": 13,
+        "exercise": 10
+      }
+    },
+    {
+      "book_id": "km-math-8",
+      "grade": 8,
+      "edition": "standard",
+      "source_pdf": "math-book-8.pdf",
+      "pages_ocr": 241,
+      "blocks": 1628,
+      "chunks": 188,
+      "chars": 253192,
+      "tokens_estimate": 187946,
+      "mean_ocr_conf": 57.8,
+      "avg_chunk_chars": 1347,
+      "types": {
+        "front_matter": 3,
+        "example": 9,
+        "content": 162,
+        "definition": 2,
+        "answer": 8,
+        "question": 3,
+        "topic": 1
+      }
+    },
+    {
+      "book_id": "km-math-9",
+      "grade": 9,
+      "edition": "standard",
+      "source_pdf": "math-book-9.pdf",
+      "pages_ocr": 240,
+      "blocks": 2113,
+      "chunks": 166,
+      "chars": 223133,
+      "tokens_estimate": 158915,
+      "mean_ocr_conf": 63.0,
+      "avg_chunk_chars": 1344,
+      "types": {
+        "front_matter": 7,
+        "example": 13,
+        "content": 133,
+        "theorem": 1,
+        "answer": 11,
+        "question": 1
+      }
+    },
+    {
+      "book_id": "km-math-10",
+      "grade": 10,
+      "edition": "standard",
+      "source_pdf": "math-book-10.pdf",
+      "pages_ocr": 241,
+      "blocks": 2052,
+      "chunks": 176,
+      "chars": 226836,
+      "tokens_estimate": 161911,
+      "mean_ocr_conf": 61.4,
+      "avg_chunk_chars": 1289,
+      "types": {
+        "front_matter": 4,
+        "example": 23,
+        "content": 136,
+        "definition": 2,
+        "question": 1,
+        "objectives": 1,
+        "exercise": 1,
+        "answer": 7,
+        "solution": 1
+      }
+    },
+    {
+      "book_id": "km-math-11-basic",
+      "grade": 11,
+      "edition": "basic",
+      "source_pdf": "math-book-11-normal.pdf",
+      "pages_ocr": 240,
+      "blocks": 3156,
+      "chunks": 376,
+      "chars": 542385,
+      "tokens_estimate": 393907,
+      "mean_ocr_conf": 58.1,
+      "avg_chunk_chars": 1443,
+      "types": {
+        "front_matter": 2,
+        "content": 331,
+        "example": 14,
+        "exercise": 10,
+        "question": 4,
+        "answer": 12,
+        "definition": 1,
+        "objectives": 1,
+        "summary": 1
+      }
+    },
+    {
+      "book_id": "km-math-11-advanced",
+      "grade": 11,
+      "edition": "advanced",
+      "source_pdf": "math-book-11-high.pdf",
+      "pages_ocr": 257,
+      "blocks": 1594,
+      "chunks": 171,
+      "chars": 219217,
+      "tokens_estimate": 148230,
+      "mean_ocr_conf": 58.9,
+      "avg_chunk_chars": 1282,
+      "types": {
+        "front_matter": 4,
+        "example": 5,
+        "content": 147,
+        "exercise": 7,
+        "answer": 4,
+        "question": 2,
+        "solution": 1,
+        "definition": 1
+      }
+    },
+    {
+      "book_id": "km-math-12",
+      "grade": 12,
+      "edition": "standard",
+      "source_pdf": "math-book-12.pdf",
+      "pages_ocr": 96,
+      "blocks": 584,
+      "chunks": 59,
+      "chars": 69425,
+      "tokens_estimate": 48427,
+      "mean_ocr_conf": 53.9,
+      "avg_chunk_chars": 1177,
+      "types": {
+        "front_matter": 5,
+        "answer": 30,
+        "question": 1,
+        "content": 23
+      }
+    }
+  ]
+}
