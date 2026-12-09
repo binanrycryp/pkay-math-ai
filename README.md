@@ -16,21 +16,23 @@
   </a>
 </p>
 
-A calm, Khmer-first tutor for grades 7–12 maths and chemistry, built on the textbook
-corpus in `Book/` (OCR'd into `data/rag/`, published to Cloudflare R2).
+A calm, Khmer-first tutor for grades 7-12 maths and chemistry, built on the textbook
+corpus in `Book/` (OCR'd into `data/rag/`, published to Cloudflare R2). One React
+codebase runs in the browser and, through a Tauri v2 shell, as a native Android app.
 
 ```
-docs/       project specs (backend, frontend, security, tools, agent)
+docs/       project specs (backend, frontend, security, tools, agent, android)
 rag/        PDF -> OCR -> clean -> chunk -> R2 pipeline (Python)
 data/rag/   the dataset this app retrieves from
 backend/    Rust · Axum 0.8 · SSE streaming agent · BM25 retrieval · tools
 frontend/   React 19 · Vite · Tailwind v4 · KaTeX · TailGrids AI-chat layout (Khmer)
+frontend/src-tauri/   Tauri v2 shell + Rust commands -> Android APK/AAB
 ```
 
 ## Quickstart
 
 ```bash
-# 1. backend (terminal 1) — boots in demo mode when no API key is set
+# 1. backend (terminal 1) - boots in demo mode when no API key is set
 cd backend
 cp .env.example .env          # optional: add OPENAI_API_KEY for a real model
 cargo run                     # http://127.0.0.1:8080
@@ -44,6 +46,29 @@ npm run dev                   # http://localhost:5173
 The dev server proxies `/api` to the backend, and the UI signs itself in with a dev JWT
 (`POST /api/auth/dev-token`, disable with `ALLOW_DEV_TOKEN=false`).
 
+## Android app
+
+The same React screens run inside the Android System WebView; the Rust backend stays a
+separate service reached over HTTPS, it is not embedded in the APK.
+
+```bash
+cd frontend
+npm run android:dev            # hot-reload on a device or emulator
+npm run android:build          # signed release APK + AAB
+npm run android:build:debug    # debug APK
+./scripts/android-check.sh     # install, launch, logcat smoke test
+```
+
+Build artefacts land in `frontend/src-tauri/gen/android/app/build/outputs/`.
+Requirements: JDK 17, Android SDK platform 36, NDK 27.2, and the Android Rust targets.
+Setup, architecture, capabilities, security notes and the verification log live in
+**`docs/ANDROID.md`**.
+
+Phones get a real mobile shell rather than a wrapped desktop page: an app bar inside the
+status bar inset, a four destination bottom tab bar, bottom sheets for library history and
+settings, a composer docked above the keyboard, safe area padding everywhere, and an
+Android back button that closes sheets before it leaves the app.
+
 ## What already works
 
 | area | state |
@@ -53,19 +78,26 @@ The dev server proxies `/api` to the backend, and the UI signs itself in with a 
 | Retrieval over 1,337 Khmer chunks (BM25 + Khmer 3-grams) | working |
 | Tools: `symplex`, `scioxide-rootfind`, `thales`, `chemdraw`, `plot_function` | working (real maths, not stubs) |
 | JWT auth extractor, per-user rate limits, ownership checks, input caps | working |
-| Task cards, KaTeX, explain panel, citations, canvas → `/api/chat-with-image` | working |
-| TailGrids layout + dual sidebar nav (48px rail, 260px panel) | working |
-| 3-color palette (#1F2937 / #3B82F6 / #1E3A8A) enforced by tests | working |
+| Task cards, KaTeX, explain panel, citations, canvas to `/api/chat-with-image` | working |
+| Desktop layout: 48px rail + 260px contextual panel | working |
+| Mobile layout: app bar, bottom tabs, bottom sheets, IME aware composer | working |
+| Six tone palette (#202123 / #343541 / #40414F / #ECECEC / #B4B4B4 / #3B82F6) audited by tests | working |
 | Conversation list / history / delete, 10-message window + rolling summary | working (in-memory) |
+| Android shell: Keystore token storage, share sheet, deep links, notifications, biometric lock, offline state | working (APK/AAB built and run) |
 
 ## Tests
 
 ```bash
-cd backend  && cargo test                 # 16 unit tests (parser, tools, rag, auth, store)
+cd backend  && cargo test                 # 18 unit tests (parser, tools, rag, auth, cors, store)
 python backend/scripts/smoke.py           # live API: auth, SSE, tools, validation (needs server)
-node frontend/scripts/e2e.mjs             # headless Chrome UI test (needs both servers)
-cd frontend && npm run build              # production build + typecheck
+node frontend/scripts/e2e.mjs             # headless Chrome UI test, desktop + phone viewport
+cd frontend && npm run build              # typecheck + production build
+cd frontend && npm run android:build:debug   # Android toolchain, Rust targets and Gradle
 ```
+
+The Android app was additionally verified on an Android 15 emulator: Keystore round trip,
+streamed answers, safe areas, keyboard insets, back button, share sheet, notifications and
+deep links. What still needs a physical device is listed in `docs/ANDROID.md`.
 
 ## Status vs. docs
 
