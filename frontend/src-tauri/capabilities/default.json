@@ -1,0 +1,29 @@
+{
+  "identifier": "default",
+  "description": "Desktop window: core APIs only, plus the shared app capabilities.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:app:allow-register-listener",
+    "core:app:allow-remove-listener",
+    "clipboard-manager:allow-write-text",
+    "clipboard-manager:allow-read-text",
+    "notification:default",
+    "deep-link:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "opener:allow-open-url",
+    "store:default",
+    "biometric:allow-authenticate",
+    "biometric:allow-status",
+    {
+      "identifier": "fs:scope",
+      "allow": [{ "path": "$APPCACHE/**" }, { "path": "$APPDATA/**" }]
+    },
+    "fs:allow-write-text-file",
+    "fs:allow-write-file",
+    "fs:allow-read-text-file",
+    "fs:allow-mkdir",
+    "fs:allow-remove"
+  ]
+}

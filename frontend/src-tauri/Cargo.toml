@@ -1,0 +1,48 @@
+[package]
+name = "pkay-math-ai"
+version = "0.2.0"
+description = "Pkay Math AI - Khmer STEM tutor (Android + desktop shell)"
+authors = ["Pkay Math AI"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.92"
+
+# The library is what mobile targets link against (staticlib/cdylib), and what the
+# desktop binary calls. Keeping the app in a library lets both share one code path.
+[lib]
+name = "pkay_math_ai_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+# --- native plugins (kept deliberately small: no HTTP stack, the WebView's fetch does IO)
+tauri-plugin-store = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-biometric = "2"
+
+# Logging is only wired up for debug builds (see lib.rs) so release builds cannot
+# leak anything into logcat.
+tauri-plugin-log = "2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"

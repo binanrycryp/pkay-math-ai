@@ -1,0 +1,18 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.pkay_math_ai" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/brand_page</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+    <!-- Launch theme: visible from process start until the first WebView frame. The
+         activity switches to Theme.pkay_math_ai in onCreate. -->
+    <style name="Theme.pkay_math_ai.Splash" parent="Theme.pkay_math_ai">
+        <item name="android:windowBackground">@drawable/launch_screen</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+</resources>
