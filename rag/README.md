@@ -1,18 +1,47 @@
-# Khmer Math Textbook RAG Dataset
+# RAG dataset pipeline — Khmer maths textbooks
 
-RAG-ready data extracted from the Khmer-language mathematics textbooks in `Book/`
-(grades 7–12, Cambodian secondary school curriculum).
+Turns the Khmer-language mathematics textbooks in `Book/` (grades 7–12, Cambodian
+secondary curriculum) into the retrieval corpus the backend searches:
+**1,337 chunks across 7 books, 4.42 MiB, `data/rag/chunks.jsonl`**, mirrored to the
+private Cloudflare R2 bucket `math-rag` under `rag/v1/`.
 
 ## Why OCR and not the PDF text layer?
 
 The source PDFs were produced with Khmer legacy fonts (`PhnomPenh95`, `KampongThomKS`,
 `AksarJharKS`, `KhmerVTPhnomPenh95`, `Khmer OS`) whose `/ToUnicode` maps are broken: the
 text layer extracts as Latin gibberish (`ºCéöVk‹ºQ°Z°d`) and cannot be repaired without
-the original font code tables. Every page is therefore rasterised at 300 dpi and OCR'd
-with Tesseract 5 (`tessdata_best` `khm`, LSTM).
+the original font code tables. Every page is therefore rasterised at 300 dpi with PyMuPDF
+and OCR'd with Tesseract 5 (`tessdata_best` `khm`, LSTM) through `tesserocr` (in-process,
+no subprocess per page).
 
 Three books (`math-book-8`, `math-book-11-high`, `math-book-11-normal`) are pure scans
 with no usable text at all, so the same path handles them uniformly.
+
+## Files
+
+| file | job |
+|---|---|
+| `config.py` | book registry (`book_id` → PDF, grade, edition), paths, OCR settings |
+| `run_ocr.py` | parallel OCR driver: 6 workers, 6 pages per task, resumable |
+| `ocr_worker.py` | one page range → JSONL of lines (text, confidence, bbox), with page preprocessing |
+| `clean_text.py` | Unicode NFC, ZWSP removal, `៖`→`ះ` repair, noise/header/page-number removal, paragraph re-assembly from line geometry |
+| `structure.py` | chapter / lesson / section detection, block typing |
+| `chunker.py` | structure-aware chunking with overlap and quality scoring |
+| `build_dataset.py` | runs cleaning → structure → chunking, writes `data/rag/` + `manifest.json` |
+| `validate.py` | sanity report over the produced dataset |
+| `upload_r2.py` | publish to R2 with S3 credentials (Cloudflare API token → temporary keys) |
+| `r2_worker_upload.py` | publish through a temporary upload Worker (used for the first upload) |
+
+## Requirements
+
+```bash
+pip install pymupdf pillow tesserocr boto3
+# tesseract 5 + the best Khmer model, extracted to work/tessdata
+#   https://github.com/tesseract-ocr/tessdata_best  ->  work/tessdata/khm.traineddata
+```
+
+`tesserocr` needs the Tesseract development libraries, not just the binary.
+`config.py` resolves `TESSDATA` to `work/tessdata`; nothing reads the system tessdata.
 
 ## Pipeline
 
@@ -55,17 +84,18 @@ CF_API_TOKEN=… CF_ZONE_ID=… python rag/r2_worker_upload.py \
 
 Path A needs `R2_API_TOKEN_ID`/`R2_API_TOKEN_SECRET` from
 *R2 → Manage R2 API Tokens → Create API token (Object Read & Write)*, because a
-Cloudflare API token cannot mint S3 keys. Path B was used for the initial upload.
+Cloudflare API token cannot mint S3 keys. Path B was used for the initial upload;
+`--keep-worker` skips the teardown when debugging.
 
 ## R2 layout
 
 ```
 s3://math-rag/rag/v1/
-  chunks.jsonl                 all 1337 chunks (4.4 MiB)
+  chunks.jsonl                 all 1337 chunks (4.42 MiB)
   manifest.json                stats + schema
   README.md
   books/km-math-<grade>[-basic|-advanced].jsonl
-  text/km-math-<grade>[-basic|-advanced].txt
+  text/km-math-<grade>[-basic|-advanced>.txt
 ```
 
 ## Output files (`data/rag/`)
@@ -75,7 +105,7 @@ s3://math-rag/rag/v1/
 | `chunks.jsonl` | all chunks, one JSON object per line — this is the retrieval unit |
 | `books/<book_id>.jsonl` | same objects for one book |
 | `text/<book_id>.txt` | cleaned plain text with `=== [page N] ===` markers |
-| `manifest.json` | schema, per-book stats, extraction settings |
+| `manifest.json` | schema, per-book stats, extraction and chunking settings |
 
 ## Chunk schema
 
@@ -104,8 +134,25 @@ s3://math-rag/rag/v1/
 }
 ```
 
-`chunk_type` ∈ `content | heading | example | exercise | answer | solution | definition |
-theorem | summary | objectives | contents | question | note | topic`.
+Chunking defaults (recorded in `manifest.json`): minimum 700 chars, target 1,100,
+maximum 1,600, 180 chars of overlap, block boundaries never split.
+
+`chunk_type` ∈ `content | definition | theorem | example | exercise | question | answer |
+solution | summary | objectives | topic | front_matter`. In the current dataset
+`content` dominates (1,092), then `answer` (85), `example` (76), `exercise` (28),
+`front_matter` (27) and `question` (16).
+
+### Book distribution
+
+| book | chunks |
+|---|---|
+| `km-math-11-basic` | 376 |
+| `km-math-7` | 201 |
+| `km-math-8` | 188 |
+| `km-math-10` | 176 |
+| `km-math-11-advanced` | 171 |
+| `km-math-9` | 166 |
+| `km-math-12` | 59 |
 
 ### Retrieval recipes
 
@@ -116,6 +163,8 @@ theorem | summary | objectives | contents | question | note | topic`.
 * **Quality gate** – `quality` is `high` (724 chunks), `medium` (563) or `low` (50) from
   `ocr_conf`; filter or down-weight `low` when precision matters, or re-OCR those pages at
   450 dpi. Nothing below `ocr_conf` 42 survives cleaning.
+* **Skip the front matter** – `chunk_type != "front_matter"` drops title pages, credits and
+  tables of contents.
 
 ## Known limitations
 
