@@ -1,4 +1,4 @@
-# Pkay Math AI · handoff
+# Pkay Math AI · handoff show
 
 ## RAG corpus (done)
 1,337 chunks / 1,539 Khmer textbook pages (grades 7–12).
