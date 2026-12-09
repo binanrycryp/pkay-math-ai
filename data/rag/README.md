@@ -1,4 +1,4 @@
-# Khmer Math Textbook RAG Dataset
+# Pkay Math Textbook RAG Dataset
 
 RAG-ready data extracted from the Khmer-language mathematics textbooks in `Book/`
 (grades 7–12, Cambodian secondary school curriculum).
