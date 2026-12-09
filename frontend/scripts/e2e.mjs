@@ -491,12 +491,12 @@ async function main() {
     const chatView = await cdp.eval(`(() => ({
       navbar: !!document.querySelector('[data-testid=chat-header]'),
       modelBadge: !!document.querySelector('[data-testid=model-badge]'),
-      menuButton: !!document.querySelector('[data-testid=mobile-menu]'),
+      appBar: !!document.querySelector('[data-testid=mobile-topbar]'),
       dockComposer: !!document.querySelector('[data-testid=composer-input]'),
     }))()`);
     check(
       "chat has no navbar / model badge",
-      !chatView.navbar && !chatView.modelBadge && chatView.dockComposer,
+      !chatView.navbar && !chatView.modelBadge && chatView.dockComposer && chatView.appBar,
       JSON.stringify(chatView),
     );
 
@@ -548,37 +548,53 @@ async function main() {
     await sleep(600);
     const mobile = await cdp.eval(`(() => {
       const card = document.querySelector('[data-testid=prompt-input]').firstElementChild;
+      const tabbar = document.querySelector('[data-testid=mobile-tabbar]');
       return {
         vw: innerWidth,
         hOverflow: document.documentElement.scrollWidth - innerWidth,
         cardGap: Math.round(innerHeight - card.getBoundingClientRect().bottom),
-        drawerClosed: !document.querySelector('[data-testid=mobile-nav]'),
+        tabbar: tabbar ? Math.round(tabbar.getBoundingClientRect().height) : 0,
+        tabs: document.querySelectorAll('[data-testid=mobile-tabbar] button').length,
+        railHidden: getComputedStyle(document.querySelector('[data-testid=nav-rail]')).display === 'none',
+        sheetClosed: !document.querySelector('[data-testid=bottom-sheet]'),
       };
     })()`);
     check(
-      "mobile: 16px bottom spacing, no h-overflow, drawer closed",
-      mobile.cardGap === 16 && mobile.hOverflow === 0 && mobile.drawerClosed,
+      "mobile: tab bar docked, composer above it, no h-overflow",
+      mobile.vw === 390 &&
+        mobile.tabs === 4 &&
+        mobile.tabbar >= 56 &&
+        mobile.cardGap >= mobile.tabbar &&
+        mobile.hOverflow === 0 &&
+        mobile.railHidden &&
+        mobile.sheetClosed,
       JSON.stringify(mobile),
     );
 
-    await cdp.eval("document.querySelector('[data-testid=mobile-menu]')?.click()");
-    await sleep(500);
-    const drawer = await cdp.eval(`(() => {
-      const d = document.querySelector('[data-testid=mobile-nav]');
-      const rail = d?.querySelector('[data-testid=nav-rail]');
-      const panel = d?.querySelector('[data-testid=secondary-panel]');
+    await cdp.eval("document.querySelector('[data-testid=tab-library]').click()");
+    await sleep(450);
+    const sheet = await cdp.eval(`(() => {
+      const s = document.querySelector('[data-testid=bottom-sheet]');
+      const panel = s?.querySelector('[data-testid=secondary-panel]');
+      const grades = s?.querySelectorAll('[data-testid=grade-list] li').length ?? 0;
       return {
-        open: !!d,
-        rail: rail ? Math.round(rail.getBoundingClientRect().width) : 0,
-        panel: panel ? Math.round(panel.getBoundingClientRect().width) : 0,
+        open: !!s,
+        panelWidth: panel ? Math.round(panel.getBoundingClientRect().width) : 0,
+        grades,
         hOverflow: document.documentElement.scrollWidth - innerWidth,
+        activeTab: document.querySelector('[data-testid=tab-library]')?.getAttribute('aria-current') ?? "",
       };
     })()`);
     check(
-      "mobile overlay drawer opens rail + panel",
-      drawer.open && drawer.rail === 48 && drawer.panel >= 240 && drawer.hOverflow <= 0,
-      JSON.stringify(drawer),
+      "mobile bottom sheet opens the library panel",
+      sheet.open && sheet.panelWidth > 300 && sheet.grades >= 6 && sheet.hOverflow === 0 && sheet.activeTab === "page",
+      JSON.stringify(sheet),
     );
+
+    await cdp.eval("document.querySelector('[data-testid=bottom-sheet] button[aria-label]')?.click()");
+    await sleep(300);
+    const sheetClosed = await cdp.eval("!document.querySelector('[data-testid=bottom-sheet]')");
+    check("mobile sheet closes again", sheetClosed === true);
 
     await cdp.send("Emulation.clearDeviceMetricsOverride");
     await sleep(400);

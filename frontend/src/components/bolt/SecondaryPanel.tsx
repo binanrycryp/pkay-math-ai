@@ -172,6 +172,8 @@ function PanelHeader({ nav }: { nav: NavKey }) {
 
 export interface SecondaryPanelProps {
   nav: NavKey | null;
+  /** `panel` is the 260px desktop column; `sheet` fills the mobile bottom sheet. */
+  variant?: "panel" | "sheet";
   conversations: ConversationSummary[];
   activeId?: string | null;
   onNewChat: () => void;
@@ -189,6 +191,7 @@ export interface SecondaryPanelProps {
 /** 260px contextual panel whose body follows the rail selection. */
 export function SecondaryPanel({
   nav,
+  variant = "panel",
   conversations,
   activeId,
   onNewChat,
@@ -209,7 +212,11 @@ export function SecondaryPanel({
       data-testid="secondary-panel"
       data-panel={nav}
       aria-label={panelTitle[nav]}
-      className="bg-page border-line/50 animate-rise flex h-full w-[260px] shrink-0 flex-col rounded-xl border p-3"
+      className={
+        variant === "sheet"
+          ? "bg-page flex w-full flex-col"
+          : "bg-page border-line/50 animate-rise flex h-full w-[260px] shrink-0 flex-col rounded-xl border p-3"
+      }
     >
       <PanelHeader nav={nav} />
 

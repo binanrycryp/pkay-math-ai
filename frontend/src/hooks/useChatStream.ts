@@ -15,6 +15,7 @@ import {
   type Citation,
   type ToolCallView,
 } from "../lib/api";
+import { isTransportError } from "../lib/network";
 
 const uid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -143,7 +144,11 @@ export function useChatStream(): UseChatStream {
           patchAssistant((m) => ({ ...m, streaming: false }));
         } else {
           const message =
-            err instanceof ApiError ? `${err.code}: ${err.message}` : "Something went wrong. Try again.";
+            err instanceof ApiError
+              ? `${err.code}: ${err.message}`
+              : isTransportError(err)
+                ? "គ្មានការតភ្ជាប់។ សូមពិនិត្យអ៊ីនធឺណិត ហើយព្យាយាមម្ដងទៀត។"
+                : "មានបញ្ហា។ សូមព្យាយាមម្ដងទៀត។";
           setError(message);
           patchAssistant((m) => ({ ...m, streaming: false, error: message }));
         }
@@ -180,15 +185,25 @@ export function useChatStream(): UseChatStream {
   }, []);
 
   const loadConversation = useCallback(async (id: string) => {
-    const data = await getConversation(id);
-    setMessages(
-      data.messages
-        .filter((m) => m.role === "user" || m.role === "assistant")
-        .map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content })),
-    );
-    setConversationId(id);
-    setCitations([]);
-    setError(null);
+    try {
+      const data = await getConversation(id);
+      setMessages(
+        data.messages
+          .filter((m) => m.role === "user" || m.role === "assistant")
+          .map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content })),
+      );
+      setConversationId(id);
+      setCitations([]);
+      setError(null);
+    } catch (err) {
+      setError(
+        isTransportError(err)
+          ? "គ្មានការតភ្ជាប់។ សូមពិនិត្យអ៊ីនធឺណិត។"
+          : err instanceof ApiError
+            ? `មិនអាចបើកការសន្ទនានេះបានទេ (${err.code})`
+            : "មិនអាចបើកការសន្ទនានេះបានទេ",
+      );
+    }
   }, []);
 
   return {

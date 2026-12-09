@@ -93,7 +93,7 @@ export function DrawModal({ open, onClose, onSubmit }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4">
+    <div className="fixed inset-0 z-50 grid place-items-center p-4 pb-safe-bottom">
       <button
         aria-label="បិទ"
         onClick={onClose}
@@ -104,7 +104,7 @@ export function DrawModal({ open, onClose, onSubmit }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="draw-title"
-        className="border-line bg-chat animate-rise relative flex w-full max-w-2xl flex-col gap-3 rounded-2xl border p-4 shadow-[0_30px_80px_-20px_rgba(30,58,138,0.95)]"
+        className="border-line bg-chat animate-rise relative flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-2xl border p-4 shadow-[0_30px_80px_-20px_rgba(30,58,138,0.95)]"
       >
         <div className="flex items-center justify-between">
           <h3 id="draw-title" className="text-[15px] font-bold">

@@ -1,10 +1,14 @@
 /**
  * API client: token bootstrap, SSE chat streaming, conversation history.
  *
- * The backend emits typed SSE frames (`event: <name>` + `data: <json>`). `useChat` from
- * `@ai-sdk/react` expects the AI-SDK data-stream protocol, so `useChatStream` mirrors its
- * surface (messages, handleSubmit, isLoading, data, onToolCall) on top of this parser.
+ * Every URL goes through `apiUrl()` so the same code works behind the Vite proxy
+ * in a browser and against an absolute HTTPS origin inside the Android app.
+ * The session token is kept in Keystore-backed storage on Android and in
+ * sessionStorage on the web (see `lib/platform.ts`).
  */
+
+import { markRequestFailed, markRequestOk, isTransportError } from "./network";
+import { apiUrl, clearStoredToken, readToken, writeToken } from "./platform";
 
 export interface Citation {
   chunk_id: string;
@@ -56,18 +60,26 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_KEY = "khmer-stem-token";
+/** 401 retries have to be bounded so a broken session cannot loop forever. */
+const MAX_AUTH_RETRIES = 1;
+
 let cachedToken: string | null = null;
 
-/** Ask the backend for a dev JWT once, then reuse it for the session. */
+/** The dev-token bootstrap can be compiled out of a store build. */
+const DEV_AUTH_ALLOWED = import.meta.env.VITE_ALLOW_DEV_AUTH !== "false";
+
+/** Ask the backend for a token once, then reuse it for the session. */
 export async function ensureToken(): Promise<string> {
   if (cachedToken) return cachedToken;
-  const stored = sessionStorage.getItem(TOKEN_KEY);
+  const stored = await readToken();
   if (stored) {
     cachedToken = stored;
     return stored;
   }
-  const res = await fetch("/api/auth/dev-token", {
+  if (!DEV_AUTH_ALLOWED) {
+    throw new ApiError(401, "AUTH_REQUIRED", "Sign-in required");
+  }
+  const res = await fetch(apiUrl("/api/auth/dev-token"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: "សិស្ស" }),
@@ -77,48 +89,68 @@ export async function ensureToken(): Promise<string> {
     throw new ApiError(res.status, body?.error?.code ?? "AUTH_FAILED", "Cannot sign in");
   }
   const data = (await res.json()) as { token: string };
+  if (typeof data.token !== "string" || data.token.length < 20) {
+    throw new ApiError(502, "AUTH_FAILED", "Malformed token response");
+  }
   cachedToken = data.token;
-  sessionStorage.setItem(TOKEN_KEY, data.token);
+  await writeToken(data.token);
   return data.token;
 }
 
-export function clearToken() {
+export async function clearToken(): Promise<void> {
   cachedToken = null;
-  sessionStorage.removeItem(TOKEN_KEY);
+  await clearStoredToken();
 }
 
-async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
+async function authFetch(path: string, init: RequestInit = {}, attempt = 0): Promise<Response> {
   const token = await ensureToken();
-  const res = await fetch(path, {
-    ...init,
-    headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) {
-    clearToken();
-    const retryToken = await ensureToken();
-    return fetch(path, {
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), {
       ...init,
-      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${retryToken}` },
+      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` },
     });
+  } catch (err) {
+    markRequestFailed();
+    throw err;
+  }
+  markRequestOk();
+  if (res.status === 401 && attempt < MAX_AUTH_RETRIES) {
+    await clearToken();
+    return authFetch(path, init, attempt + 1);
   }
   return res;
 }
 
-export async function listConversations(): Promise<ConversationSummary[]> {
+/** Small cache in front of the conversation list so tab switches are instant. */
+let conversationsCache: { at: number; value: ConversationSummary[] } | null = null;
+const CONVERSATIONS_TTL = 15_000;
+
+export async function listConversations(force = false): Promise<ConversationSummary[]> {
+  if (!force && conversationsCache && Date.now() - conversationsCache.at < CONVERSATIONS_TTL) {
+    return conversationsCache.value;
+  }
   const res = await authFetch("/api/conversations");
-  if (!res.ok) return [];
+  if (!res.ok) return conversationsCache?.value ?? [];
   const data = (await res.json()) as { conversations: ConversationSummary[] };
-  return data.conversations ?? [];
+  const value = data.conversations ?? [];
+  conversationsCache = { at: Date.now(), value };
+  return value;
+}
+
+export function invalidateConversations(): void {
+  conversationsCache = null;
 }
 
 export async function getConversation(id: string): Promise<{ id: string; messages: StoredMessage[] }> {
-  const res = await authFetch(`/api/conversations/${id}`);
+  const res = await authFetch(`/api/conversations/${encodeURIComponent(id)}`);
   if (!res.ok) throw new ApiError(res.status, "NOT_FOUND", "Conversation not found");
   return res.json();
 }
 
 export async function deleteConversation(id: string): Promise<boolean> {
-  const res = await authFetch(`/api/conversations/${id}`, { method: "DELETE" });
+  const res = await authFetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+  invalidateConversations();
   return res.ok;
 }
 
@@ -167,7 +199,7 @@ async function consumeStream(res: Response, handlers: StreamHandlers): Promise<v
     const err = body?.error ?? {};
     throw new ApiError(res.status, err.code ?? "REQUEST_FAILED", err.message ?? `HTTP ${res.status}`);
   }
-  if (!res.body) throw new ApiError(500, "NO_STREAM", "Streaming is not supported by this browser");
+  if (!res.body) throw new ApiError(500, "NO_STREAM", "Streaming is not supported by this WebView");
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -271,6 +303,13 @@ export async function streamChatWithImage(
 }
 
 export async function health(): Promise<{ rag_chunks: number; llm_mode: string; model: string }> {
-  const res = await fetch("/api/health");
-  return res.json();
+  try {
+    const res = await fetch(apiUrl("/api/health"));
+    if (!res.ok) throw new ApiError(res.status, "HEALTH_FAILED", `HTTP ${res.status}`);
+    markRequestOk();
+    return (await res.json()) as { rag_chunks: number; llm_mode: string; model: string };
+  } catch (err) {
+    if (isTransportError(err)) markRequestFailed();
+    throw err;
+  }
 }
