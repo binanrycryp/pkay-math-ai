@@ -65,6 +65,31 @@ impl Config {
             "demo"
         }
     }
+
+    /// Origins allowed to call the API from a browser or a webview.
+    ///
+    /// `ALLOWED_ORIGIN` takes a comma-separated list (web app, admin, ...). The
+    /// origins a Tauri shell presents are always added: Android uses
+    /// `http://tauri.localhost`, iOS/macOS `tauri://localhost`.
+    pub fn allowed_origins(&self) -> Vec<String> {
+        let mut origins: Vec<String> = self
+            .allowed_origin
+            .split(',')
+            .map(|origin| origin.trim().to_string())
+            .filter(|origin| !origin.is_empty())
+            .collect();
+
+        for shell_origin in [
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+            "tauri://localhost",
+        ] {
+            if !origins.iter().any(|o| o == shell_origin) {
+                origins.push(shell_origin.to_string());
+            }
+        }
+        origins
+    }
 }
 
 impl fmt::Debug for Config {
@@ -83,5 +108,36 @@ impl fmt::Debug for Config {
             .field("rag_data", &self.rag_data)
             .field("rag_top_k", &self.rag_top_k)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg_with_origin(origin: &str) -> Config {
+        let mut cfg = Config::from_env();
+        cfg.allowed_origin = origin.to_string();
+        cfg
+    }
+
+    #[test]
+    fn allowed_origins_always_include_the_app_shells() {
+        let origins = cfg_with_origin("https://math.pkay.fun").allowed_origins();
+        assert!(origins.contains(&"https://math.pkay.fun".to_string()));
+        assert!(origins.contains(&"http://tauri.localhost".to_string()));
+        assert!(origins.contains(&"tauri://localhost".to_string()));
+    }
+
+    #[test]
+    fn allowed_origins_accepts_a_comma_separated_list() {
+        let origins =
+            cfg_with_origin("https://math.pkay.fun, https://admin.pkay.fun ,,").allowed_origins();
+        assert!(origins.contains(&"https://admin.pkay.fun".to_string()));
+        // no empty entries, no duplicates
+        assert!(origins.iter().all(|o| !o.is_empty()));
+        let mut sorted = origins.clone();
+        sorted.dedup();
+        assert_eq!(sorted.len(), origins.len());
     }
 }

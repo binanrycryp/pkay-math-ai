@@ -19,7 +19,7 @@ use std::sync::Arc;
 use axum::http::{header, HeaderValue, Method};
 use axum::routing::{get, post};
 use axum::Router;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
@@ -65,12 +65,18 @@ async fn main() -> anyhow::Result<()> {
         cfg: cfg.clone(),
     };
 
-    let origin: HeaderValue = cfg
-        .allowed_origin
-        .parse()
-        .unwrap_or_else(|_| HeaderValue::from_static("http://localhost:5173"));
+    // One browser origin (or a comma-separated list) plus the origins the Tauri
+    // Android/desktop shells present, so the packaged app can talk to this API.
+    let origins: Vec<HeaderValue> = cfg
+        .allowed_origins()
+        .iter()
+        .filter_map(|origin| origin.parse::<HeaderValue>().ok())
+        .collect();
+    if origins.is_empty() {
+        tracing::warn!("no valid ALLOWED_ORIGIN configured - browser calls will be blocked");
+    }
     let cors = CorsLayer::new()
-        .allow_origin(origin)
+        .allow_origin(AllowOrigin::list(origins))
         .allow_credentials(true)
         .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::OPTIONS])
         .allow_headers([
