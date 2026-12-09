@@ -23,3 +23,22 @@ backend/.env
 # nhost
 .nhost
 .secrets
+
+# ---- Tauri / Android shell
+frontend/src-tauri/target/
+frontend/src-tauri/gen/android/.gradle/
+frontend/src-tauri/gen/android/build/
+frontend/src-tauri/gen/android/app/build/
+frontend/src-tauri/gen/android/local.properties
+# release signing material never goes into git
+frontend/src-tauri/gen/android/keystore/
+frontend/src-tauri/gen/android/keystore.properties
+
+# native libs copied in by the build
+frontend/src-tauri/gen/android/app/src/main/jniLibs/
+frontend/src-tauri/gen/android/app/build/
+frontend/src-tauri/gen/android/build/
+frontend/src-tauri/gen/android/tauri.settings.gradle
+
+# local run/build logs
+.logs/
