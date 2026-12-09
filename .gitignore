@@ -19,3 +19,7 @@ Book/
 .env
 .env.local
 backend/.env
+
+# nhost
+.nhost
+.secrets
