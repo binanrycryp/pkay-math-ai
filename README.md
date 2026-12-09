@@ -1,4 +1,20 @@
-# Kru STEM — Khmer STEM tutor
+<p align="center">
+  <a href="https://math.pkay.fun">
+    <picture>
+      <source srcset=".github/logo.png" media="(prefers-color-scheme: dark)">
+      <source srcset=".github/logo.png" media="(prefers-color-scheme: light)">
+      <img src=".github/logo.png" alt="Math Pkay Ai" width="120">
+    </picture>
+  </a>
+</p>
+
+<p align="center">Open source AI project solves math.</p>
+
+<p align="center">
+  <a href="https://t.me/+LpiP-t4lxMBmN2E1">
+    <img alt="Telegram Community" src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram&logoColor=white" />
+  </a>
+</p>
 
 A calm, Khmer-first tutor for grades 7–12 maths and chemistry, built on the textbook
 corpus in `Book/` (OCR'd into `data/rag/`, published to Cloudflare R2).
